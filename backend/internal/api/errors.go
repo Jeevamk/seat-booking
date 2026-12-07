@@ -16,6 +16,7 @@ import (
 func writeStoreError(w http.ResponseWriter, err error, notFoundCode, notFoundMessage string) {
 	var validationErr *store.ValidationError
 	var unavailableErr *store.SeatsUnavailableError
+	var overlapErr *store.ShowOverlapError
 
 	switch {
 	case errors.As(err, &validationErr):
@@ -49,6 +50,24 @@ func writeStoreError(w http.ResponseWriter, err error, notFoundCode, notFoundMes
 	case errors.Is(err, store.ErrAlreadyConfirmed):
 		writeError(w, http.StatusConflict, "already_confirmed",
 			"This booking is already confirmed.")
+
+	case errors.Is(err, store.ErrPhoneMismatch):
+		writeError(w, http.StatusForbidden, "phone_mismatch",
+			"This phone number does not match the booking.")
+
+	case errors.Is(err, store.ErrNotConfirmed):
+		writeError(w, http.StatusConflict, "not_confirmed",
+			"Only confirmed bookings can be cancelled.")
+
+	case errors.Is(err, store.ErrCancelClosed):
+		writeError(w, http.StatusConflict, "cancel_closed",
+			"This show has already started, so the booking can no longer be cancelled.")
+
+	case errors.As(err, &overlapErr):
+		writeErrorDetails(w, http.StatusConflict, "show_overlap",
+			fmt.Sprintf("This theatre already has \"%s\" during that time. Shows in the same theatre cannot overlap.",
+				overlapErr.Existing.MovieTitle),
+			map[string]any{"conflicting_show": overlapErr.Existing})
 
 	default:
 		writeInternalError(w, err)

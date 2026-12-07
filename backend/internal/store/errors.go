@@ -14,7 +14,20 @@ var (
 	ErrInvalidHoldToken = errors.New("hold token does not match")
 	ErrHoldExpired      = errors.New("hold is no longer active")
 	ErrAlreadyConfirmed = errors.New("booking is already confirmed")
+	ErrPhoneMismatch    = errors.New("phone number does not match the booking")
+	ErrNotConfirmed     = errors.New("booking is not confirmed")
+	ErrCancelClosed     = errors.New("show has already started, booking cannot be cancelled")
 )
+
+// ShowOverlapError means a new show would overlap another show in the
+// same theatre. Existing is the show it clashes with.
+type ShowOverlapError struct {
+	Existing Show
+}
+
+func (e *ShowOverlapError) Error() string {
+	return "show overlaps with show " + e.Existing.MovieTitle
+}
 
 // ValidationError means the input was wrong (empty name, bad phone...).
 // Message is written for the end user.

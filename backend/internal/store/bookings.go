@@ -21,6 +21,8 @@ type Booking struct {
 	ShowStartsAt  time.Time `json:"show_starts_at"`
 	TheatreName   string    `json:"theatre_name"`
 	Seats         []string  `json:"seats"` // e.g. ["A5", "A6"]
+	// CanCancel is true for a confirmed booking whose show has not started.
+	CanCancel bool `json:"can_cancel"`
 }
 
 // Hold is what the user gets back when seats are held: the booking and
@@ -40,7 +42,8 @@ const bookingSelect = `
 	       COALESCE(b.customer_name, ''), COALESCE(b.customer_phone, ''),
 	       b.hold_expires_at, b.created_at,
 	       sh.id, sh.movie_title, sh.starts_at, t.name,
-	       array_agg(se.row_label || se.seat_number ORDER BY se.row_label, se.seat_number)
+	       array_agg(se.row_label || se.seat_number ORDER BY se.row_label, se.seat_number),
+	       b.status = 'confirmed' AND sh.starts_at > now()
 	FROM bookings b
 	JOIN shows sh         ON sh.id = b.show_id
 	JOIN theatres t       ON t.id = sh.theatre_id
@@ -54,7 +57,7 @@ func scanBookings(rows pgx.Rows) ([]Booking, error) {
 		var b Booking
 		if err := rows.Scan(&b.ID, &b.Status, &b.CustomerName, &b.CustomerPhone,
 			&b.HoldExpiresAt, &b.CreatedAt,
-			&b.ShowID, &b.MovieTitle, &b.ShowStartsAt, &b.TheatreName, &b.Seats); err != nil {
+			&b.ShowID, &b.MovieTitle, &b.ShowStartsAt, &b.TheatreName, &b.Seats, &b.CanCancel); err != nil {
 			return nil, fmt.Errorf("scan booking: %w", err)
 		}
 		bookings = append(bookings, b)
@@ -78,6 +81,85 @@ func (s *Store) GetBooking(ctx context.Context, id int64) (Booking, error) {
 		return Booking{}, ErrNotFound
 	}
 	return bookings[0], nil
+}
+
+// ListBookingsByPhone returns every booking made with this phone number,
+// newest first. Phone numbers are normalized first, so "+91 98470 12345"
+// finds bookings saved as "9847012345".
+func (s *Store) ListBookingsByPhone(ctx context.Context, phone string) ([]Booking, error) {
+	normalized, ok := NormalizePhone(phone)
+	if !ok {
+		return nil, &ValidationError{Message: "Please enter a valid 10-digit mobile number."}
+	}
+	rows, err := s.pool.Query(ctx, bookingSelect+`
+		WHERE b.customer_phone = $1
+		GROUP BY b.id, sh.id, t.id
+		ORDER BY b.created_at DESC`, normalized)
+	if err != nil {
+		return nil, fmt.Errorf("list bookings: %w", err)
+	}
+	return scanBookings(rows)
+}
+
+// CancelBooking cancels a confirmed booking and makes its seats
+// available again. The phone number must match the booking, and the
+// show must not have started. Cancelling twice is not an error.
+func (s *Store) CancelBooking(ctx context.Context, bookingID int64, phone string) (Booking, error) {
+	normalized, ok := NormalizePhone(phone)
+	if !ok {
+		return Booking{}, &ValidationError{Message: "Please enter a valid 10-digit mobile number."}
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Booking{}, fmt.Errorf("begin cancel: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var status, storedPhone string
+	var showOpen bool
+	err = tx.QueryRow(ctx, `
+		SELECT b.status, COALESCE(b.customer_phone, ''), sh.starts_at > now()
+		FROM bookings b
+		JOIN shows sh ON sh.id = b.show_id
+		WHERE b.id = $1
+		FOR UPDATE OF b`, bookingID,
+	).Scan(&status, &storedPhone, &showOpen)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Booking{}, ErrNotFound
+	}
+	if err != nil {
+		return Booking{}, fmt.Errorf("lock booking %d: %w", bookingID, err)
+	}
+
+	if storedPhone != normalized {
+		return Booking{}, ErrPhoneMismatch
+	}
+	switch {
+	case status == "cancelled":
+		tx.Rollback(ctx)
+		return s.GetBooking(ctx, bookingID)
+	case status != "confirmed":
+		return Booking{}, ErrNotConfirmed
+	case !showOpen:
+		return Booking{}, ErrCancelClosed
+	}
+
+	if _, err := tx.Exec(ctx,
+		`UPDATE bookings SET status = 'cancelled', cancelled_at = now() WHERE id = $1`, bookingID,
+	); err != nil {
+		return Booking{}, fmt.Errorf("cancel booking: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE show_seats
+		SET status = 'available', booking_id = NULL
+		WHERE booking_id = $1 AND status = 'booked'`, bookingID); err != nil {
+		return Booking{}, fmt.Errorf("free seats: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Booking{}, fmt.Errorf("commit cancel: %w", err)
+	}
+	return s.GetBooking(ctx, bookingID)
 }
 
 // HoldSeats reserves seats of a show for holdFor (5 minutes by default)

@@ -19,6 +19,47 @@ type releaseRequest struct {
 	HoldToken string `json:"hold_token"`
 }
 
+type cancelRequest struct {
+	Phone string `json:"phone"`
+}
+
+// GET /api/bookings?phone=9847012345
+func (s *Server) listBookings(w http.ResponseWriter, r *http.Request) {
+	phone := r.URL.Query().Get("phone")
+	if phone == "" {
+		writeError(w, http.StatusBadRequest, "invalid_request", "Please enter your phone number.")
+		return
+	}
+	bookings, err := s.store.ListBookingsByPhone(r.Context(), phone)
+	if err != nil {
+		writeStoreError(w, err, "", "")
+		return
+	}
+	writeJSON(w, http.StatusOK, bookings)
+}
+
+// POST /api/bookings/{id}/cancel
+// Body: {"phone": "9847012345"}
+func (s *Server) cancelBooking(w http.ResponseWriter, r *http.Request) {
+	bookingID, err := pathID(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_id", "Booking id must be a positive number")
+		return
+	}
+	var req cancelRequest
+	if err := readJSON(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", "Request body must be valid JSON like {\"phone\": \"9847012345\"}.")
+		return
+	}
+
+	booking, err := s.store.CancelBooking(r.Context(), bookingID, req.Phone)
+	if err != nil {
+		writeStoreError(w, err, "booking_not_found", fmt.Sprintf("Booking %d does not exist", bookingID))
+		return
+	}
+	writeJSON(w, http.StatusOK, booking)
+}
+
 // POST /api/shows/{id}/holds
 // Body: {"seat_ids": [12, 13]}
 // Holds the seats for a few minutes and returns the booking and its hold token.
