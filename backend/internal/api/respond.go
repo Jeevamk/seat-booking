@@ -19,6 +19,9 @@ type errorResponse struct {
 type errorDetail struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// Details carries extra data for some errors, such as which seats
+	// were taken. Left out of the JSON when empty.
+	Details any `json:"details,omitempty"`
 }
 
 // writeJSON sends data as a JSON response with the given status code.
@@ -32,7 +35,11 @@ func writeJSON(w http.ResponseWriter, status int, data any) {
 
 // writeError sends an error response in the shared format.
 func writeError(w http.ResponseWriter, status int, code, message string) {
-	writeJSON(w, status, errorResponse{Error: errorDetail{Code: code, Message: message}})
+	writeErrorDetails(w, status, code, message, nil)
+}
+
+func writeErrorDetails(w http.ResponseWriter, status int, code, message string, details any) {
+	writeJSON(w, status, errorResponse{Error: errorDetail{Code: code, Message: message, Details: details}})
 }
 
 // writeInternalError logs the real error for us and sends the user a
@@ -53,4 +60,14 @@ func pathID(r *http.Request, name string) (int64, error) {
 		return 0, errInvalidID
 	}
 	return id, nil
+}
+
+// readJSON decodes the request body into dst. It rejects bodies over
+// 1 MB and fields we do not know, so typos like "seatIds" fail loudly
+// instead of being silently ignored.
+func readJSON(w http.ResponseWriter, r *http.Request, dst any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(dst)
 }

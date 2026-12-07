@@ -12,18 +12,22 @@ import (
 
 // Server holds what the handlers need.
 type Server struct {
-	store *store.Store
+	store        *store.Store
+	holdDuration time.Duration
 }
 
 // NewRouter returns the HTTP handler with every route registered.
-func NewRouter(st *store.Store) http.Handler {
-	s := &Server{store: st}
+func NewRouter(st *store.Store, holdDuration time.Duration) http.Handler {
+	s := &Server{store: st, holdDuration: holdDuration}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.health)
 	mux.HandleFunc("GET /api/theatres", s.listTheatres)
 	mux.HandleFunc("GET /api/theatres/{id}/shows", s.listShows)
 	mux.HandleFunc("GET /api/shows/{id}/seats", s.getSeatMap)
+	mux.HandleFunc("POST /api/shows/{id}/holds", s.holdSeats)
+	mux.HandleFunc("POST /api/bookings/{id}/confirm", s.confirmBooking)
+	mux.HandleFunc("POST /api/bookings/{id}/release", s.releaseHold)
 
 	return logRequests(mux)
 }

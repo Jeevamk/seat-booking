@@ -1,0 +1,37 @@
+package store
+
+import (
+	"errors"
+	"strings"
+)
+
+// Errors the store returns for expected situations. The api package
+// turns each one into an HTTP status code and a message for the user.
+var (
+	ErrNotFound         = errors.New("not found")
+	ErrInvalidSeats     = errors.New("one or more seats do not belong to this show")
+	ErrBookingClosed    = errors.New("show has already started")
+	ErrInvalidHoldToken = errors.New("hold token does not match")
+	ErrHoldExpired      = errors.New("hold is no longer active")
+	ErrAlreadyConfirmed = errors.New("booking is already confirmed")
+)
+
+// ValidationError means the input was wrong (empty name, bad phone...).
+// Message is written for the end user.
+type ValidationError struct {
+	Message string
+}
+
+func (e *ValidationError) Error() string {
+	return e.Message
+}
+
+// SeatsUnavailableError means some requested seats are already held or
+// booked by someone else. Seats lists them, for example ["A5", "A6"].
+type SeatsUnavailableError struct {
+	Seats []string
+}
+
+func (e *SeatsUnavailableError) Error() string {
+	return "seats not available: " + strings.Join(e.Seats, ", ")
+}

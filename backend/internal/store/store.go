@@ -4,14 +4,9 @@ package store
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-// ErrNotFound is returned when a requested row does not exist.
-// Handlers check for it with errors.Is and answer 404.
-var ErrNotFound = errors.New("not found")
 
 // seatIsFree is the single definition of "this seat can be taken":
 // it is available, or it was held but the hold has run out.
