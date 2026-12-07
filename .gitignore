@@ -1,0 +1,17 @@
+# Go build output
+backend/bin/
+*.exe
+
+# Node
+node_modules/
+frontend/dist/
+
+# Environment files (never commit real secrets)
+.env
+!.env.example
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
