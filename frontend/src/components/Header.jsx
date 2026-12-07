@@ -1,5 +1,8 @@
 import { Link, useLocation } from 'react-router'
 import { ArrowUpRight, SeatIcon } from './icons'
+import { cx } from './ui'
+
+const navLink = 'inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm no-underline transition-colors'
 
 // The top bar. Customers see "Movies" and "My bookings" only.
 // The admin page passes admin={true}: it gets an "Admin" badge and a link
@@ -9,18 +12,22 @@ export default function Header({ admin = false }) {
   const onBookings = pathname.startsWith('/bookings')
 
   return (
-    <header className="header">
-      <Link to={admin ? '/admin' : '/'} className="logo">
-        <span className="logo__mark">
+    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1f2419] py-5.5">
+      <Link to={admin ? '/admin' : '/'} className="flex items-center gap-2.5 text-ink no-underline">
+        <span className="grid size-9 place-items-center rounded-[10px] bg-accent text-bg">
           <SeatIcon />
         </span>
-        <span className="logo__name">Seatline</span>
-        {admin && <span className="logo__badge">Admin</span>}
+        <span className="font-display text-[22px] font-bold tracking-tight">Seatline</span>
+        {admin && (
+          <span className="rounded-lg border border-accent px-2.5 py-1 text-xs font-bold uppercase tracking-[0.08em] text-accent">
+            Admin
+          </span>
+        )}
       </Link>
 
-      <nav className="nav" aria-label="Main">
+      <nav className="flex flex-wrap gap-1.5" aria-label="Main">
         {admin ? (
-          <Link to="/" className="nav__link nav__link--outlined">
+          <Link to="/" className={cx(navLink, 'border border-line-2 font-medium text-ink-2 hover:bg-[#151a10] hover:text-ink')}>
             View customer site <ArrowUpRight />
           </Link>
         ) : (
@@ -38,7 +45,10 @@ function NavItem({ to, active, children }) {
   return (
     <Link
       to={to}
-      className={active ? 'nav__link nav__link--active' : 'nav__link'}
+      className={cx(
+        navLink,
+        active ? 'bg-raised font-semibold text-accent' : 'font-medium text-ink-2 hover:bg-[#151a10] hover:text-ink',
+      )}
       aria-current={active ? 'page' : undefined}
     >
       {children}
