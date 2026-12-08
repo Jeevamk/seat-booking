@@ -74,4 +74,5 @@ export const api = {
     request(`/api/bookings/${bookingId}/cancel`, { method: 'POST', body: { phone } }),
 
   createShow: (show) => request('/api/admin/shows', { method: 'POST', body: show }),
+  createTheatre: (theatre) => request('/api/admin/theatres', { method: 'POST', body: theatre }),
 }

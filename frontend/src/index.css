@@ -90,6 +90,12 @@
 
 /* A few page-wide defaults that are not tied to one element. */
 @layer base {
+  /* Tells the browser the page is dark, so its own parts (scrollbars,
+     date and time pickers) are drawn dark too. */
+  html {
+    color-scheme: dark;
+    scrollbar-color: var(--color-line-3) transparent;
+  }
   body {
     @apply min-h-screen bg-bg font-sans text-ink antialiased;
   }
