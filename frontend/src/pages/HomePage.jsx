@@ -22,7 +22,8 @@ export default function HomePage() {
   const [cities, setCities] = useState(null)
   const [theatres, setTheatres] = useState(null) // null = still loading
   const [theatresError, setTheatresError] = useState('')
-  const [changingCity, setChangingCity] = useState(false)
+  // ?change=city comes from the "City" step on other pages: open the picker.
+  const [changingCity, setChangingCity] = useState(() => searchParams.get('change') === 'city')
 
   useEffect(() => {
     api.getCities()
@@ -61,6 +62,13 @@ export default function HomePage() {
     setSearchParams({ city, theatre: String(id) }, { replace: true })
   }
 
+  // Close the picker without choosing; also drop ?change=city from the URL
+  // so a refresh does not open it again.
+  function cancelChangeCity() {
+    setChangingCity(false)
+    setSearchParams({ city }, { replace: true })
+  }
+
   const showPicker = !city || changingCity
 
   return (
@@ -84,21 +92,8 @@ export default function HomePage() {
 
       <Steps
         className="mb-11 animate-rise [animation-delay:80ms]"
-        steps={
-          showPicker
-            ? [
-                { label: 'City', state: 'current' },
-                { label: 'Theatre', state: 'todo' },
-                { label: 'Show', state: 'todo' },
-                { label: 'Seats', state: 'todo' },
-              ]
-            : [
-                { label: 'City', state: 'done' },
-                { label: 'Theatre', state: 'done' },
-                { label: 'Show', state: 'current' },
-                { label: 'Seats', state: 'todo' },
-              ]
-        }
+        current={showPicker ? 'City' : 'Show'}
+        links={{ City: () => setChangingCity(true) }}
       />
 
       {showPicker ? (
@@ -106,7 +101,7 @@ export default function HomePage() {
           cities={cities}
           current={city}
           onChoose={chooseCity}
-          onCancel={city ? () => setChangingCity(false) : null}
+          onCancel={city ? cancelChangeCity : null}
         />
       ) : (
         <>

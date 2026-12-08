@@ -1,6 +1,7 @@
 // Small building blocks shared by every page. With Tailwind the styles live
 // in the class names, so anything used in many places (buttons, inputs,
 // alerts...) is written once here instead of copy-pasting long class lists.
+import { Link } from 'react-router'
 import { Alert as AlertIcon, Check, Warning } from './icons'
 
 /** Joins class names, skipping false / null / undefined: cx('a', ok && 'b') */
@@ -137,35 +138,76 @@ export function StateCard({ icon, title, children, className }) {
 }
 export const stateText = 'max-w-110 leading-relaxed text-muted'
 
-// ---------- Steps (1 Theatre > 2 Show > ...) ----------
+// ---------- Steps (City > Show > Seats > Confirm) ----------
 
-/** steps: [{ label, state: 'done' | 'current' | 'todo' }] */
-export function Steps({ steps, className }) {
+// Every page shows the same four steps, so the journey never changes shape.
+export const BOOKING_STEPS = ['City', 'Show', 'Seats', 'Confirm']
+
+/**
+ * The booking progress bar. `current` is the label of the step the user
+ * is on; the steps before it are done, the ones after it are still to do.
+ * `links` makes done steps clickable: { City: '/?change=city' } (a URL)
+ * or { Seats: () => ... } (a function, for when leaving needs work first).
+ *
+ * No step numbers on purpose: next to "10 seats" a pill reading "2 Seats"
+ * looked like a seat count.
+ */
+export function Steps({ current, links = {}, className }) {
+  const currentIndex = BOOKING_STEPS.indexOf(current)
   return (
-    <ol className={cx('flex flex-wrap gap-2.5 text-sm', className)}>
-      {steps.map(({ label, state }, i) => (
-        <li
-          key={label}
-          className={cx(
-            'flex items-center gap-2.5 rounded-full border py-2.25 pl-2.25 pr-4',
-            state === 'done' && 'border-accent bg-accent font-semibold text-bg',
-            state === 'current' && 'border-accent font-semibold text-accent',
-            state === 'todo' && 'border-line-2 text-muted',
-          )}
-        >
-          <span
-            className={cx(
-              'grid size-6 place-items-center rounded-full text-xs',
-              state === 'done' ? 'bg-bg text-accent' : 'bg-raised',
+    <ol aria-label="Booking progress" className={cx('flex flex-wrap items-center gap-x-1.5 gap-y-2.5 text-sm', className)}>
+      {BOOKING_STEPS.map((label, i) => {
+        const state = i < currentIndex ? 'done' : i === currentIndex ? 'current' : 'todo'
+        const link = state === 'done' ? links[label] : undefined
+        const pill = cx(
+          'flex items-center gap-2 rounded-full border py-2 pl-2.25 pr-4',
+          state === 'done' && 'border-accent bg-accent font-semibold text-bg',
+          state === 'current' && 'border-accent font-semibold text-accent',
+          state === 'todo' && 'border-line-2 text-muted',
+          link && 'cursor-pointer no-underline transition hover:brightness-110 hover:-translate-y-px',
+        )
+        const content = (
+          <>
+            <StepMark state={state} />
+            {label}
+            {/* What a screen reader adds after the label. */}
+            <span className="sr-only">{state === 'done' ? ', done' : state === 'current' ? ', current step' : ''}</span>
+          </>
+        )
+        return (
+          <li key={label} className="flex items-center gap-1.5" aria-current={state === 'current' ? 'step' : undefined}>
+            {i > 0 && <span aria-hidden="true" className={cx('h-px w-3 sm:w-5', i <= currentIndex ? 'bg-accent' : 'bg-line-2')} />}
+            {typeof link === 'string' ? (
+              <Link to={link} className={pill} title={`Back to ${label.toLowerCase()}`}>{content}</Link>
+            ) : typeof link === 'function' ? (
+              <button type="button" onClick={link} className={pill} title={`Back to ${label.toLowerCase()}`}>{content}</button>
+            ) : (
+              <span className={pill}>{content}</span>
             )}
-          >
-            {state === 'done' ? <Check size={12} /> : i + 1}
-          </span>
-          {label}
-        </li>
-      ))}
+          </li>
+        )
+      })}
     </ol>
   )
+}
+
+// ✓ for done, a glowing dot for the current step, an empty ring for later ones.
+function StepMark({ state }) {
+  if (state === 'done') {
+    return (
+      <span className="grid size-5.5 place-items-center rounded-full bg-bg text-accent">
+        <Check size={12} />
+      </span>
+    )
+  }
+  if (state === 'current') {
+    return (
+      <span className="grid size-5.5 place-items-center rounded-full bg-raised">
+        <span className="size-2 rounded-full bg-accent shadow-[0_0_8px_var(--color-accent)]" />
+      </span>
+    )
+  }
+  return <span className="size-5.5 rounded-full border-[1.5px] border-line-3" />
 }
 
 // ---------- Page heading ----------

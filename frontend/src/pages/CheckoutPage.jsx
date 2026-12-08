@@ -64,7 +64,8 @@ function Checkout({ hold }) {
   if (phase === 'done') return <Confirmed booking={confirmed} />
   if (phase === 'expired') return <Expired showId={booking.show_id} />
 
-  async function changeSeats() {
+  // Leaving checkout to an earlier step (Change seats, or a step pill).
+  async function leaveTo(path) {
     // Give the seats back right away instead of blocking them for 5 minutes.
     // If this fails the hold simply expires on its own, so we go on anyway.
     try {
@@ -73,8 +74,11 @@ function Checkout({ hold }) {
       /* ignore */
     }
     clearHold(booking.id)
-    navigate(`/shows/${booking.show_id}`)
+    navigate(path)
   }
+
+  // Back to the same seat map, with the same seat count already chosen.
+  const changeSeats = () => leaveTo(`/shows/${booking.show_id}?seats=${booking.seats.length}`)
 
   function onConfirmed(result) {
     clearHold(booking.id)
@@ -91,11 +95,13 @@ function Checkout({ hold }) {
       <PageHead
         aside={
           <Steps
-            steps={[
-              { label: 'Show', state: 'done' },
-              { label: 'Seats', state: 'done' },
-              { label: 'Confirm', state: 'current' },
-            ]}
+            current="Confirm"
+            links={{
+              // Going back releases the hold first, so these are functions, not URLs.
+              City: () => leaveTo('/?change=city'),
+              Show: () => leaveTo('/'),
+              Seats: changeSeats,
+            }}
           />
         }
       >

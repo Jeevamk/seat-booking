@@ -13,9 +13,12 @@ import { bookingRef, compareSeatLabels, dayParts, formatTime, normalizePhone, pl
 // The searched number lives in the URL (?phone=...), like the theatre on Home.
 export default function MyBookingsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const phone = searchParams.get('phone') ?? ''
+  // The number to search: the one in the URL, else the one used for the
+  // last booking in this browser. Without that fallback the box showed the
+  // saved number but no bookings until "Find bookings" was pressed.
+  const phone = searchParams.get('phone') || localStorage.getItem('lastPhone') || ''
 
-  const [input, setInput] = useState(() => phone || localStorage.getItem('lastPhone') || '')
+  const [input, setInput] = useState(phone)
   const [inputError, setInputError] = useState('')
   const [bookings, setBookings] = useState(null)
   const [loadError, setLoadError] = useState('')

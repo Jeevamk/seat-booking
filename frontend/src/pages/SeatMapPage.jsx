@@ -195,11 +195,8 @@ export default function SeatMapPage() {
       <PageHead
         aside={
           <Steps
-            steps={[
-              { label: 'Show', state: 'done' },
-              { label: 'Seats', state: 'current' },
-              { label: 'Confirm', state: 'todo' },
-            ]}
+            current="Seats"
+            links={{ City: '/?change=city', Show: `/?theatre=${show.theatre_id}` }}
           />
         }
       >
