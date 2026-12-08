@@ -17,6 +17,7 @@ var (
 	ErrPhoneMismatch    = errors.New("phone number does not match the booking")
 	ErrNotConfirmed     = errors.New("booking is not confirmed")
 	ErrCancelClosed     = errors.New("show has already started, booking cannot be cancelled")
+	ErrTheatreExists    = errors.New("a theatre with this name already exists")
 )
 
 // ShowOverlapError means a new show would overlap another show in the

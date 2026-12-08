@@ -63,6 +63,10 @@ func writeStoreError(w http.ResponseWriter, err error, notFoundCode, notFoundMes
 		writeError(w, http.StatusConflict, "cancel_closed",
 			"This show has already started, so the booking can no longer be cancelled.")
 
+	case errors.Is(err, store.ErrTheatreExists):
+		writeError(w, http.StatusConflict, "theatre_exists",
+			"A theatre with this name already exists. Please use a different name.")
+
 	case errors.As(err, &overlapErr):
 		writeErrorDetails(w, http.StatusConflict, "show_overlap",
 			fmt.Sprintf("This theatre already has \"%s\" during that time. Shows in the same theatre cannot overlap.",

@@ -4,9 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // The `json:"..."` tags set the field names in the JSON response.
@@ -143,6 +147,97 @@ func (s *Store) ListCities(ctx context.Context) ([]City, error) {
 		cities = append(cities, c)
 	}
 	return cities, rows.Err()
+}
+
+// Limits for a new theatre's seat layout. Rows are lettered A to Z.
+const (
+	MaxRows        = 26
+	MinSeatsPerRow = 2
+	MaxSeatsPerRow = 30
+)
+
+// NewTheatre is what the admin sends to add a theatre.
+type NewTheatre struct {
+	Name        string
+	City        string
+	Latitude    float64
+	Longitude   float64
+	Rows        int // rows A, B, C...
+	SeatsPerRow int // every row has the same number of seats
+}
+
+// pgUniqueViolation is the PostgreSQL error code for a broken UNIQUE
+// constraint (here: two theatres with the same name).
+const pgUniqueViolation = "23505"
+
+// CreateTheatre adds a theatre and its seats (rows × seats per row) in one
+// transaction, so a theatre never exists without its seats.
+//
+// If the city already exists with different capitals ("kochi"), the
+// existing spelling ("Kochi") is used, so the city list never shows the
+// same city twice.
+func (s *Store) CreateTheatre(ctx context.Context, in NewTheatre) (Theatre, error) {
+	name := strings.TrimSpace(in.Name)
+	city := strings.TrimSpace(in.City)
+	switch {
+	case utf8.RuneCountInString(name) < 2 || utf8.RuneCountInString(name) > 100:
+		return Theatre{}, &ValidationError{Message: "Please enter a theatre name (2 to 100 characters)."}
+	case utf8.RuneCountInString(city) < 2 || utf8.RuneCountInString(city) > 60:
+		return Theatre{}, &ValidationError{Message: "Please enter a city (2 to 60 characters)."}
+	case math.IsNaN(in.Latitude) || in.Latitude < -90 || in.Latitude > 90 ||
+		math.IsNaN(in.Longitude) || in.Longitude < -180 || in.Longitude > 180:
+		return Theatre{}, &ValidationError{Message: "Latitude must be -90 to 90 and longitude -180 to 180."}
+	case in.Rows < 1 || in.Rows > MaxRows:
+		return Theatre{}, &ValidationError{Message: fmt.Sprintf("Rows must be 1 to %d (A to Z).", MaxRows)}
+	case in.SeatsPerRow < MinSeatsPerRow || in.SeatsPerRow > MaxSeatsPerRow:
+		return Theatre{}, &ValidationError{Message: fmt.Sprintf("Seats per row must be %d to %d.", MinSeatsPerRow, MaxSeatsPerRow)}
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Theatre{}, fmt.Errorf("begin create theatre: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	// Reuse the spelling of a city that already exists.
+	err = tx.QueryRow(ctx,
+		`SELECT city FROM theatres WHERE lower(city) = lower($1) ORDER BY id LIMIT 1`, city,
+	).Scan(&city)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return Theatre{}, fmt.Errorf("find city: %w", err)
+	}
+
+	t := Theatre{Name: name, City: city, Latitude: in.Latitude, Longitude: in.Longitude}
+	err = tx.QueryRow(ctx, `
+		INSERT INTO theatres (name, city, latitude, longitude)
+		VALUES ($1, $2, $3, $4)
+		RETURNING id`, name, city, in.Latitude, in.Longitude,
+	).Scan(&t.ID)
+	// Not checked with a SELECT first: two admins could add the same name
+	// at once. The UNIQUE constraint decides, and we report it clearly.
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation {
+		return Theatre{}, ErrTheatreExists
+	}
+	if err != nil {
+		return Theatre{}, fmt.Errorf("insert theatre: %w", err)
+	}
+
+	// chr(64 + 1) = 'A', chr(64 + 2) = 'B', ... the same as the seed data.
+	tag, err := tx.Exec(ctx, `
+		INSERT INTO seats (theatre_id, row_label, seat_number)
+		SELECT $1, chr(64 + r), n
+		FROM generate_series(1, $2::int) AS r
+		CROSS JOIN generate_series(1, $3::int) AS n`, t.ID, in.Rows, in.SeatsPerRow)
+	if err != nil {
+		return Theatre{}, fmt.Errorf("create seats: %w", err)
+	}
+	t.TotalSeats = int(tag.RowsAffected())
+
+	if err := tx.Commit(ctx); err != nil {
+		return Theatre{}, fmt.Errorf("commit create theatre: %w", err)
+	}
+	return t, nil
 }
 
 // GetTheatre returns one theatre, or ErrNotFound.

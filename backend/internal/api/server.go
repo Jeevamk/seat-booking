@@ -32,6 +32,7 @@ func NewRouter(st *store.Store, holdDuration time.Duration) http.Handler {
 	mux.HandleFunc("GET /api/bookings", s.listBookings)
 	mux.HandleFunc("POST /api/bookings/{id}/cancel", s.cancelBooking)
 	mux.HandleFunc("POST /api/admin/shows", s.createShow)
+	mux.HandleFunc("POST /api/admin/theatres", s.createTheatre)
 
 	return logRequests(mux)
 }

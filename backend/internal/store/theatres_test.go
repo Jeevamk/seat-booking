@@ -2,8 +2,10 @@ package store
 
 import (
 	"context"
+	"errors"
 	"math"
 	"testing"
+	"time"
 )
 
 func TestListTheatresByCity(t *testing.T) {
@@ -98,5 +100,85 @@ func TestListCities(t *testing.T) {
 		if c.Name != want[i] || c.Theatres != 2 {
 			t.Errorf("city %d = %s with %d theatres, want %s with 2", i, c.Name, c.Theatres, want[i])
 		}
+	}
+}
+
+func TestCreateTheatre(t *testing.T) {
+	st := newTestStore(t)
+	ctx := context.Background()
+
+	created, err := st.CreateTheatre(ctx, NewTheatre{
+		Name: "  Aura Cinemas  ", City: "kochi", Latitude: 9.99, Longitude: 76.31, Rows: 4, SeatsPerRow: 6,
+	})
+	if err != nil {
+		t.Fatalf("create theatre: %v", err)
+	}
+	// Remove it again so the city tests keep seeing 2 theatres per city.
+	t.Cleanup(func() {
+		testPool.Exec(ctx, `DELETE FROM seats WHERE theatre_id = $1`, created.ID)
+		testPool.Exec(ctx, `DELETE FROM theatres WHERE id = $1`, created.ID)
+	})
+
+	if created.Name != "Aura Cinemas" || created.TotalSeats != 24 {
+		t.Errorf("got name=%q seats=%d, want Aura Cinemas with 24 seats", created.Name, created.TotalSeats)
+	}
+	if created.City != "Kochi" {
+		t.Errorf("city = %q, want the existing spelling Kochi", created.City)
+	}
+
+	// The layout: rows A-D, seats 1-6 in each.
+	var rows, maxSeat int
+	if err := testPool.QueryRow(ctx,
+		`SELECT count(DISTINCT row_label), max(seat_number) FROM seats WHERE theatre_id = $1`, created.ID,
+	).Scan(&rows, &maxSeat); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 4 || maxSeat != 6 {
+		t.Errorf("got %d rows and %d seats per row, want 4 and 6", rows, maxSeat)
+	}
+
+	// Shows can be added to the new theatre straight away.
+	if _, err := st.CreateShow(ctx, NewShow{TheatreID: created.ID, MovieTitle: "First", StartsAt: time.Now().AddDate(0, 5, 0).Truncate(time.Hour), DurationMinutes: 90}); err != nil {
+		t.Errorf("show in new theatre: %v", err)
+	} else {
+		t.Cleanup(func() {
+			testPool.Exec(ctx, `DELETE FROM show_seats WHERE show_id IN (SELECT id FROM shows WHERE theatre_id = $1)`, created.ID)
+			testPool.Exec(ctx, `DELETE FROM shows WHERE theatre_id = $1`, created.ID)
+		})
+	}
+
+	// Same name again, even with other capitals in the city: rejected.
+	_, err = st.CreateTheatre(ctx, NewTheatre{Name: "Aura Cinemas", City: "Kochi", Latitude: 9.9, Longitude: 76.3, Rows: 2, SeatsPerRow: 4})
+	if !errors.Is(err, ErrTheatreExists) {
+		t.Errorf("duplicate name: want ErrTheatreExists, got %v", err)
+	}
+}
+
+func TestCreateTheatre_Rejections(t *testing.T) {
+	st := newTestStore(t)
+	ok := NewTheatre{Name: "Valid", City: "Kochi", Latitude: 10, Longitude: 76, Rows: 5, SeatsPerRow: 10}
+
+	tests := []struct {
+		name   string
+		change func(*NewTheatre)
+	}{
+		{"empty name", func(n *NewTheatre) { n.Name = "  " }},
+		{"empty city", func(n *NewTheatre) { n.City = "" }},
+		{"latitude out of range", func(n *NewTheatre) { n.Latitude = 91 }},
+		{"longitude out of range", func(n *NewTheatre) { n.Longitude = -181 }},
+		{"latitude NaN", func(n *NewTheatre) { n.Latitude = math.NaN() }},
+		{"no rows", func(n *NewTheatre) { n.Rows = 0 }},
+		{"more rows than letters", func(n *NewTheatre) { n.Rows = 27 }},
+		{"one seat per row", func(n *NewTheatre) { n.SeatsPerRow = 1 }},
+		{"too many seats per row", func(n *NewTheatre) { n.SeatsPerRow = 31 }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			in := ok
+			tt.change(&in)
+			if _, err := st.CreateTheatre(context.Background(), in); !isValidationError(err) {
+				t.Errorf("want a validation error, got %v", err)
+			}
+		})
 	}
 }
