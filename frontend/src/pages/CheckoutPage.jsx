@@ -82,7 +82,9 @@ function Checkout({ hold }) {
 
   function onConfirmed(result) {
     clearHold(booking.id)
+    // Remembered for the next booking (and My bookings uses the phone).
     localStorage.setItem('lastPhone', result.customer_phone ?? '')
+    localStorage.setItem('lastName', result.customer_name ?? '')
     setConfirmed(result)
     setPhase('done')
   }
@@ -166,11 +168,28 @@ function Detail({ term, children }) {
 }
 
 function ConfirmForm({ booking, token, onConfirmed, onExpired }) {
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState(() => localStorage.getItem('lastPhone') ?? '')
+  // Name and phone from the last booking in this browser, both or neither,
+  // so the form is never half filled.
+  const [saved] = useState(() => ({
+    name: localStorage.getItem('lastName') ?? '',
+    phone: localStorage.getItem('lastPhone') ?? '',
+  }))
+  const [remembered, setRemembered] = useState(Boolean(saved.name && saved.phone))
+  const [name, setName] = useState(remembered ? saved.name : '')
+  const [phone, setPhone] = useState(remembered ? saved.phone : '')
   const [errors, setErrors] = useState({}) // { name?, phone? }
   const [serverError, setServerError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
+  // Someone else is booking on this browser: forget the saved details.
+  function forgetMe() {
+    localStorage.removeItem('lastName')
+    localStorage.removeItem('lastPhone')
+    setName('')
+    setPhone('')
+    setRemembered(false)
+    document.getElementById('name')?.focus()
+  }
 
   function validate() {
     const found = {}
@@ -201,6 +220,14 @@ function ConfirmForm({ booking, token, onConfirmed, onExpired }) {
 
   return (
     <form className="flex flex-col gap-5" onSubmit={submit} noValidate>
+      {remembered && (
+        <div className="-mb-1 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+          <span>Filled in from your last booking.</span>
+          <button type="button" onClick={forgetMe} className="cursor-pointer font-semibold text-accent underline-offset-4 hover:underline">
+            Not you? Clear
+          </button>
+        </div>
+      )}
       <div className="flex flex-col gap-2">
         <label className={labelClass} htmlFor="name">Full name</label>
         <input

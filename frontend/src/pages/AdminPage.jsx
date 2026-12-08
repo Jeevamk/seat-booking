@@ -4,6 +4,7 @@ import { api } from '../api'
 import Header from '../components/Header'
 import { ArrowRight, Crosshair, MapPin, Plus } from '../components/icons'
 import Select from '../components/Select'
+import TimePicker from '../components/TimePicker'
 import {
   Alert, button, card, container, cx, eyebrow, FieldError, inputClass, labelClass, PageHead, pageTitle, sidePanel, Spinner,
 } from '../components/ui'
@@ -234,7 +235,10 @@ function AddShow({ theatres, initialTheatreId }) {
         <div className="grid gap-3.5 sm:grid-cols-2">
           <Field label="Date" name="date" type="date" value={form.date} onChange={update} error={errors.start} />
           <div className="grid grid-cols-2 gap-3.5">
-            <Field label="Starts (IST)" name="start" type="time" value={form.start} onChange={update} />
+            <div className="flex flex-col gap-2">
+              <label className={labelClass} htmlFor="start">Starts (IST)</label>
+              <TimePicker id="start" value={form.start} onChange={(value) => setField('start', value)} />
+            </div>
             <Field label="Minutes" name="duration" type="number" min="30" max="300" step="5" value={form.duration} onChange={update} error={errors.duration} />
           </div>
         </div>
@@ -489,10 +493,10 @@ function LayoutPreview({ rows, seatsPerRow }) {
     <div className="flex flex-col items-center gap-1 overflow-x-auto py-1" aria-label={`${rows} rows of ${seatsPerRow} seats`}>
       <div className="mb-2 h-1 w-4/5 rounded-full bg-accent/70 shadow-[0_0_12px_var(--color-accent)]" />
       {letters.map((letter) => (
-        <div key={letter} className="flex items-center gap-[3px]">
+        <div key={letter} className="flex items-center gap-0.75">
           <span className="w-3 text-[10px] text-muted">{letter}</span>
           {seats.map((n) => (
-            <span key={n} className={cx('size-2 rounded-[2px] bg-[#55623a]', n === aisle && 'ml-2')} />
+            <span key={n} className={cx('size-2 rounded-xs bg-[#55623a]', n === aisle && 'ml-2')} />
           ))}
         </div>
       ))}
