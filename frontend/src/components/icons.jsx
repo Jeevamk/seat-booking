@@ -58,3 +58,16 @@ export const Ticket = (props) => (
     <path d="M13 6v2M13 11v2M13 16v2" />
   </Icon>
 )
+export const MapPin = (props) => (
+  <Icon {...props}>
+    <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
+    <circle cx="12" cy="9.5" r="2.5" />
+  </Icon>
+)
+export const Crosshair = (props) => (
+  <Icon {...props}>
+    <circle cx="12" cy="12" r="7" />
+    <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+    <circle cx="12" cy="12" r="1.5" />
+  </Icon>
+)

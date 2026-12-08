@@ -1,35 +1,67 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api'
-import { ArrowRight, Check } from '../components/icons'
-import { Alert, Badge, container, cx, eyebrow, lift, Skeleton, StateCard, stateText, Steps } from '../components/ui'
+import { ArrowRight, Check, Crosshair, MapPin } from '../components/icons'
+import {
+  Alert, Badge, button, card, container, cx, eyebrow, lift, Skeleton, Spinner, StateCard, stateText, Steps,
+} from '../components/ui'
 import { dayKey, dayParts, formatTime, formatTimeRange, plural } from '../lib/format'
+import { detectPosition, formatDistance, loadCity, loadPosition, saveCity, savePosition } from '../lib/location'
 
 const sectionHead = 'flex flex-wrap items-end justify-between gap-4'
 const sectionTitle = 'text-[28px] tracking-[-0.02em]'
 
-// Step 1 and 2 of booking: pick a theatre, then a day and a show.
-// The chosen theatre lives in the URL (?theatre=2), so a refresh or a shared
-// link opens the same theatre.
+// Booking starts here: pick a city (or share your location), a theatre,
+// then a day and a show. City and theatre live in the URL
+// (?city=Kochi&theatre=2), so a refresh or a shared link opens the same view.
 export default function HomePage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const city = searchParams.get('city') || loadCity()
 
+  const [position, setPosition] = useState(loadPosition) // { lat, lng } or null
+  const [cities, setCities] = useState(null)
   const [theatres, setTheatres] = useState(null) // null = still loading
   const [theatresError, setTheatresError] = useState('')
+  const [changingCity, setChangingCity] = useState(false)
 
-  // Load the theatre list once, when the page first appears.
   useEffect(() => {
-    api.getTheatres()
-      .then(setTheatres)
+    api.getCities()
+      .then(setCities)
       .catch((err) => setTheatresError(err.message))
   }, [])
 
-  // No ?theatre= in the URL yet: use the first theatre.
-  const selectedId = Number(searchParams.get('theatre')) || theatres?.[0]?.id
+  // The theatres of the chosen city, nearest first if we know the position.
+  useEffect(() => {
+    if (!city) return
+    let ignore = false
+    setTheatres(null)
+    setTheatresError('')
+    api.getTheatres({ city, lat: position?.lat, lng: position?.lng })
+      .then((result) => { if (!ignore) setTheatres(result) })
+      .catch((err) => { if (!ignore) setTheatresError(err.message) })
+    return () => { ignore = true }
+  }, [city, position])
+
+  // The theatre from the URL if it is in this city, else the first one
+  // (the nearest, when the location is known).
+  const fromUrl = Number(searchParams.get('theatre'))
+  const selectedId = theatres?.some((t) => t.id === fromUrl) ? fromUrl : theatres?.[0]?.id
+
+  function chooseCity(name, newPosition) {
+    saveCity(name)
+    if (newPosition) {
+      savePosition(newPosition)
+      setPosition(newPosition)
+    }
+    setChangingCity(false)
+    setSearchParams({ city: name }, { replace: true })
+  }
 
   function selectTheatre(id) {
-    setSearchParams({ theatre: String(id) }, { replace: true })
+    setSearchParams({ city, theatre: String(id) }, { replace: true })
   }
+
+  const showPicker = !city || changingCity
 
   return (
     <div className={container()}>
@@ -45,52 +77,153 @@ export default function HomePage() {
           Pick your seats. <span className="text-accent">Hold them for 5 minutes.</span>
         </h1>
         <p className="max-w-145 text-lg leading-relaxed text-muted">
-          Choose a theatre and a show, tap the seats you want, and they are yours
-          while you fill in your details. No one else can take them meanwhile.
+          Choose a theatre near you and a show, tap the seats you want, and they are
+          yours while you fill in your details. No one else can take them meanwhile.
         </p>
       </section>
 
       <Steps
         className="mb-11 animate-rise [animation-delay:80ms]"
-        steps={[
-          { label: 'Theatre', state: 'done' },
-          { label: 'Show', state: 'current' },
-          { label: 'Seats', state: 'todo' },
-          { label: 'Confirm', state: 'todo' },
-        ]}
+        steps={
+          showPicker
+            ? [
+                { label: 'City', state: 'current' },
+                { label: 'Theatre', state: 'todo' },
+                { label: 'Show', state: 'todo' },
+                { label: 'Seats', state: 'todo' },
+              ]
+            : [
+                { label: 'City', state: 'done' },
+                { label: 'Theatre', state: 'done' },
+                { label: 'Show', state: 'current' },
+                { label: 'Seats', state: 'todo' },
+              ]
+        }
       />
 
-      <section className="flex flex-col gap-5">
-        <div className={sectionHead}>
-          <h2 className={sectionTitle}>Theatres</h2>
-          {theatres && <span className="text-muted">{plural(theatres.length, 'theatre')}</span>}
-        </div>
+      {showPicker ? (
+        <CityPicker
+          cities={cities}
+          current={city}
+          onChoose={chooseCity}
+          onCancel={city ? () => setChangingCity(false) : null}
+        />
+      ) : (
+        <>
+          <section className="flex flex-col gap-5">
+            <div className={sectionHead}>
+              <div className="flex flex-col gap-1.5">
+                <h2 className={sectionTitle}>Theatres in {city}</h2>
+                <span className="text-sm text-muted">
+                  {position ? 'Nearest to you first' : 'Share your location to see the nearest first'}
+                </span>
+              </div>
+              <button type="button" className={button({ variant: 'soft', size: 'sm' })} onClick={() => setChangingCity(true)}>
+                <MapPin size={16} /> {city} · Change
+              </button>
+            </div>
 
-        {theatresError && <Alert>{theatresError}</Alert>}
+            {theatresError && <Alert>{theatresError}</Alert>}
 
-        {!theatres && !theatresError && (
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-5">
-            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-42.5" />)}
-          </div>
-        )}
+            {!theatres && !theatresError && (
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-5">
+                {[0, 1].map((i) => <Skeleton key={i} className="h-42.5" />)}
+              </div>
+            )}
 
-        {theatres && (
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-5">
-            {theatres.map((theatre, i) => (
-              <TheatreCard
-                key={theatre.id}
-                theatre={theatre}
-                index={i}
-                selected={theatre.id === selectedId}
-                onSelect={() => selectTheatre(theatre.id)}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+            {theatres && theatres.length === 0 && (
+              <StateCard title={`No theatres in ${city} yet`}>
+                <p className={stateText}>Try another city.</p>
+                <button type="button" className={button()} onClick={() => setChangingCity(true)}>Change city</button>
+              </StateCard>
+            )}
 
-      {selectedId && <ShowsSection key={selectedId} theatreId={selectedId} />}
+            {theatres && theatres.length > 0 && (
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-5">
+                {theatres.map((theatre, i) => (
+                  <TheatreCard
+                    key={theatre.id}
+                    theatre={theatre}
+                    index={i}
+                    selected={theatre.id === selectedId}
+                    onSelect={() => selectTheatre(theatre.id)}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+
+          {selectedId && <ShowsSection key={selectedId} theatreId={selectedId} />}
+        </>
+      )}
     </div>
+  )
+}
+
+// "Where are you watching?" Either tap a city, or share the location: we ask
+// the API for the theatres nearest to that point and open the nearest one's city.
+function CityPicker({ cities, current, onChoose, onCancel }) {
+  const [locating, setLocating] = useState(false)
+  const [error, setError] = useState('')
+
+  async function useMyLocation() {
+    setLocating(true)
+    setError('')
+    try {
+      const position = await detectPosition()
+      const nearest = await api.getTheatres({ lat: position.lat, lng: position.lng })
+      if (nearest.length === 0) throw new Error('No theatres found. Please pick a city.')
+      onChoose(nearest[0].city, position)
+    } catch (err) {
+      setError(err.message)
+      setLocating(false)
+    }
+  }
+
+  return (
+    <section className={cx(card, 'flex animate-rise flex-col gap-6')}>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <h2 className={sectionTitle}>Where are you watching?</h2>
+          <p className="text-muted">Pick your city, or let us find the theatres nearest to you.</p>
+        </div>
+        {onCancel && (
+          <button type="button" className={button({ variant: 'ghost', size: 'sm' })} onClick={onCancel}>Cancel</button>
+        )}
+      </div>
+
+      <button type="button" className={cx(button({ variant: 'soft' }), 'self-start')} onClick={useMyLocation} disabled={locating}>
+        {locating ? <><Spinner /> Finding theatres near you…</> : <><Crosshair /> Use my location</>}
+      </button>
+
+      {error && <Alert tone="warn">{error}</Alert>}
+
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
+        {!cities && [0, 1, 2].map((i) => <Skeleton key={i} className="h-20" />)}
+        {cities?.map((c, i) => (
+          <button
+            key={c.name}
+            type="button"
+            onClick={() => onChoose(c.name)}
+            aria-pressed={c.name === current}
+            style={{ animationDelay: `${i * 70}ms` }}
+            className={cx(
+              'flex animate-rise cursor-pointer items-center gap-3.5 rounded-[18px] border-[1.5px] p-5 text-left text-ink',
+              lift,
+              c.name === current ? 'border-accent bg-[#151b0c]' : 'border-line bg-surface-2',
+            )}
+          >
+            <span className="grid size-10 flex-none place-items-center rounded-xl bg-raised text-accent">
+              <MapPin />
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate font-display text-lg font-semibold">{c.name}</span>
+              <span className="text-sm text-muted">{plural(c.theatres, 'theatre')}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
   )
 }
 
@@ -116,7 +249,14 @@ function TheatreCard({ theatre, index, selected, onSelect }) {
         )}
       </div>
       <div className="font-display text-[26px] font-semibold tracking-[-0.02em]">{theatre.name}</div>
-      <div className="text-sm text-ink-2">{plural(theatre.total_seats, 'seat')}</div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-ink-2">
+        <span>{plural(theatre.total_seats, 'seat')}</span>
+        {theatre.distance_km != null && (
+          <span className="inline-flex items-center gap-1 text-accent">
+            <MapPin size={14} /> {formatDistance(theatre.distance_km)} away
+          </span>
+        )}
+      </div>
       {/* Decoration only: a tiny "seat map" pattern. */}
       <div className="grid grid-cols-[repeat(12,8px)] gap-1" aria-hidden="true">
         {Array.from({ length: 36 }, (_, i) => (

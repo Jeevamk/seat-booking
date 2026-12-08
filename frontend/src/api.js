@@ -44,7 +44,18 @@ async function request(path, { method = 'GET', body } = {}) {
 }
 
 export const api = {
-  getTheatres: () => request('/api/theatres'),
+  getCities: () => request('/api/cities'),
+  /** All options are optional: { city: 'Kochi', lat: 9.98, lng: 76.28 } */
+  getTheatres: ({ city, lat, lng } = {}) => {
+    const params = new URLSearchParams()
+    if (city) params.set('city', city)
+    if (lat != null && lng != null) {
+      params.set('lat', lat.toFixed(4))
+      params.set('lng', lng.toFixed(4))
+    }
+    const query = params.toString()
+    return request(`/api/theatres${query ? `?${query}` : ''}`)
+  },
   getShows: (theatreId) => request(`/api/theatres/${theatreId}/shows`),
   getSeatMap: (showId) => request(`/api/shows/${showId}/seats`),
 
