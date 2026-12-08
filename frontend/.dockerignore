@@ -1,0 +1,5 @@
+# node_modules is installed fresh inside the image (npm ci);
+# copying the local one would be slow and could be built for Windows.
+node_modules/
+dist/
+.env
