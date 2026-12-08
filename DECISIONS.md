@@ -4,7 +4,7 @@ This file covers why the app is built the way it is, what I assumed, which edge 
 
 ## 1. Assumptions
 
-- **One screen per theatre.** A theatre *is* a screen, so two shows in the same theatre can't overlap in time. Different theatres have different seat layouts: rows × seats per row, 48 to 100 seats.
+- **One screen per theatre.** A theatre *is* a screen, so two shows in the same theatre can't overlap in time. Different theatres have different seat layouts (rows × seats per row); the 6 sample theatres have 48 to 100 seats.
 - **No accounts.** A customer is identified by name and a 10-digit Indian mobile number entered at checkout. "My bookings" looks bookings up by phone number.
 - **No payment.** Confirming the checkout form *is* the booking. A real payment step would sit between "held" and "confirmed", and the hold timer already exists for that.
 - **A seat hold lasts 5 minutes** (configurable with `HOLD_DURATION`). One booking can have at most 10 seats, so one person can't block a whole show.
@@ -117,33 +117,15 @@ These behaviours are tested against a real PostgreSQL (see the README), because 
 
 ## 6. How I used AI
 
-I built this with **Claude Code** (Claude) as a pair programmer, phase by phase:
+This was my first project with Go and PostgreSQL. I came from a MERN background and had not used either before. I used Claude Code as a pair programmer for the whole project: the Go backend (plain `net/http` from the standard library, with pgx for the database), the React and Tailwind frontend, the Docker setup and these docs. I described how the app should work, including listing theatres by location, choosing a seat count before picking adjacent seats, and what should happen when two customers try to book the same seat.
 
-1. schema and migrations
-2. store layer
-3. HTTP API
-4. tests
-5. React pages
-6. Tailwind styling
-7. location and seat-count features
-8. Docker
-9. docs
-
-For each phase I asked for an explanation of every file before committing, and I decided on the features and the UI direction:
-
-- dark theme with a lime accent;
-- the admin page kept out of the customer navigation;
-- choosing the seat count first and picking adjacent seats with one tap;
-- listing theatres by location;
-- switching from hand-written CSS to Tailwind.
+I used Claude to learn Go basics and to explain the code it wrote, file by file. My MERN experience gave me a starting point. For example, I traced a request from the route in `server.go` through the handler to the SQL in the store, much like I would trace a request in Express. For behaviour specific to PostgreSQL, such as how seat locks work when two bookings happen at the same time, I relied on tests against a real database. I reviewed the code before committing it, ran the tests, and clicked through the main flows. I didn't trust code just because it compiled.
 
 AI helped most with:
 
 - PostgreSQL details I didn't know: `EXCLUDE` constraints with `btree_gist`, and `SELECT ... FOR UPDATE` with ordered locking;
 - writing the concurrency tests;
 - the haversine distance SQL.
-
-I checked behaviour by running the tests against a real database and clicking through the app. I didn't trust code just because it compiled.
 
 ### Where the AI got it wrong
 

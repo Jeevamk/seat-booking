@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The Seatline logo: the header's lime tile with the seat icon. -->
+  <rect width="32" height="32" rx="8" fill="#B0F03A"/>
+  <!-- The 24px icon, 1.25x larger and centred, so it stays readable at 16px. -->
+  <g transform="translate(1 0.375) scale(1.25)" fill="none" stroke="#0B0D0A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/>
+    <path d="M4 11h16v5H4z"/>
+    <path d="M6 16v3M18 16v3"/>
+  </g>
+</svg>
