@@ -4,7 +4,7 @@ Pick a city or share your location to see nearby theatres. Then choose a show, s
 
 **Stack:** Go 1.27 (standard library HTTP server + pgx) · PostgreSQL 17 · React 19 + Vite + Tailwind CSS v4 · Docker Compose · nginx
 
-Design choices, assumptions and known gaps are in **[DECISIONS.md](DECISIONS.md)**.
+Design choices, assumptions and known gaps are in **[DECISIONS.md](DECISIONS.md)**. **[Demo video](https://drive.google.com/file/d/10YmwRk30AL7VzcCrXVnokaXxN7rCv-fp/view?usp=sharing)** (Google Drive).
 
 ---
 
@@ -133,4 +133,4 @@ docker-compose.yml         db + api + web
 
 ## Demo video
 
-_Link: to be added._
+**[Watch the demo (Google Drive)](https://drive.google.com/file/d/10YmwRk30AL7VzcCrXVnokaXxN7rCv-fp/view?usp=sharing)**: the booking flow, two users trying to hold the same seats, the checkout timer, My bookings and the admin page.
