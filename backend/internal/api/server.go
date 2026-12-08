@@ -22,6 +22,7 @@ func NewRouter(st *store.Store, holdDuration time.Duration) http.Handler {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.health)
+	mux.HandleFunc("GET /api/cities", s.listCities)
 	mux.HandleFunc("GET /api/theatres", s.listTheatres)
 	mux.HandleFunc("GET /api/theatres/{id}/shows", s.listShows)
 	mux.HandleFunc("GET /api/shows/{id}/seats", s.getSeatMap)
