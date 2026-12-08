@@ -236,6 +236,7 @@ function ConfirmForm({ booking, token, onConfirmed, onExpired }) {
           value={name}
           onChange={(e) => setName(e.target.value)}
           autoComplete="name"
+          placeholder="Enter your full name"
           aria-invalid={Boolean(errors.name)}
           aria-describedby={errors.name ? 'name-error' : undefined}
         />
@@ -251,7 +252,7 @@ function ConfirmForm({ booking, token, onConfirmed, onExpired }) {
           onChange={(e) => setPhone(e.target.value)}
           inputMode="tel"
           autoComplete="tel"
-          placeholder="98470 12345"
+          placeholder="Enter your mobile number"
           aria-invalid={Boolean(errors.phone)}
           aria-describedby={errors.phone ? 'phone-error' : 'phone-hint'}
         />

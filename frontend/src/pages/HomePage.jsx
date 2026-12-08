@@ -20,10 +20,26 @@ export default function HomePage() {
 
   const [position, setPosition] = useState(loadPosition) // { lat, lng } or null
   const [cities, setCities] = useState(null)
-  const [theatres, setTheatres] = useState(null) // null = still loading
+  // The loaded list remembers which city it belongs to. Right after the
+  // city changes, the old city's list must not be shown (or used to pick
+  // a theatre and fetch its shows) until the new one arrives.
+  const [loaded, setLoaded] = useState({ city: null, list: null })
+  const theatres = loaded.city === city ? loaded.list : null // null = still loading
   const [theatresError, setTheatresError] = useState('')
+  // The city the picker was opened from, or null when it is closed.
   // ?change=city comes from the "City" step on other pages: open the picker.
-  const [changingCity, setChangingCity] = useState(() => searchParams.get('change') === 'city')
+  // The picker stays open until the URL really has another city; closing it
+  // earlier showed the old city again for a moment, because React Router
+  // updates the URL one render after our own state.
+  const [changingFrom, setChangingFrom] = useState(() => (searchParams.get('change') === 'city' ? city : null))
+  const [prevCity, setPrevCity] = useState(city)
+  if (city !== prevCity) {
+    // The city changed: the picker has done its job. (Setting state while
+    // rendering is React's way to adjust state when an input changes.)
+    setPrevCity(city)
+    setChangingFrom(null)
+  }
+  const openPicker = () => setChangingFrom(city)
 
   useEffect(() => {
     api.getCities()
@@ -35,10 +51,9 @@ export default function HomePage() {
   useEffect(() => {
     if (!city) return
     let ignore = false
-    setTheatres(null)
     setTheatresError('')
     api.getTheatres({ city, lat: position?.lat, lng: position?.lng })
-      .then((result) => { if (!ignore) setTheatres(result) })
+      .then((result) => { if (!ignore) setLoaded({ city, list: result }) })
       .catch((err) => { if (!ignore) setTheatresError(err.message) })
     return () => { ignore = true }
   }, [city, position])
@@ -54,7 +69,8 @@ export default function HomePage() {
       savePosition(newPosition)
       setPosition(newPosition)
     }
-    setChangingCity(false)
+    // Same city again: just close. A new city closes it once the URL changes.
+    if (name === city) setChangingFrom(null)
     setSearchParams({ city: name }, { replace: true })
   }
 
@@ -65,11 +81,11 @@ export default function HomePage() {
   // Close the picker without choosing; also drop ?change=city from the URL
   // so a refresh does not open it again.
   function cancelChangeCity() {
-    setChangingCity(false)
+    setChangingFrom(null)
     setSearchParams({ city }, { replace: true })
   }
 
-  const showPicker = !city || changingCity
+  const showPicker = !city || changingFrom === city
 
   return (
     <div className={container()}>
@@ -93,7 +109,7 @@ export default function HomePage() {
       <Steps
         className="mb-11 animate-rise [animation-delay:80ms]"
         current={showPicker ? 'City' : 'Show'}
-        links={{ City: () => setChangingCity(true) }}
+        links={{ City: openPicker }}
       />
 
       {showPicker ? (
@@ -113,7 +129,7 @@ export default function HomePage() {
                   {position ? 'Nearest to you first' : 'Share your location to see the nearest first'}
                 </span>
               </div>
-              <button type="button" className={button({ variant: 'soft', size: 'sm' })} onClick={() => setChangingCity(true)}>
+              <button type="button" className={button({ variant: 'soft', size: 'sm' })} onClick={openPicker}>
                 <MapPin size={16} /> {city} · Change
               </button>
             </div>
@@ -129,7 +145,7 @@ export default function HomePage() {
             {theatres && theatres.length === 0 && (
               <StateCard title={`No theatres in ${city} yet`}>
                 <p className={stateText}>Try another city.</p>
-                <button type="button" className={button()} onClick={() => setChangingCity(true)}>Change city</button>
+                <button type="button" className={button()} onClick={openPicker}>Change city</button>
               </StateCard>
             )}
 
