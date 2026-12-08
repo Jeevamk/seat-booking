@@ -263,7 +263,7 @@ function TheatreCard({ theatre, index, selected, onSelect }) {
           <span
             key={i}
             className={cx(
-              'size-2 rounded-[2px] transition-colors duration-300',
+              'size-2 rounded-xs transition-colors duration-300',
               (i * 7 + theatre.id * 5) % 6 === 0 ? 'bg-[#2e3527]' : selected ? 'bg-accent' : 'bg-[#55623a]',
             )}
           />
