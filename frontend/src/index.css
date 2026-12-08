@@ -1,0 +1,120 @@
+@import "tailwindcss";
+
+/* =========================================================
+   Theme: every value here becomes Tailwind classes.
+   --color-accent  -> bg-accent, text-accent, border-accent...
+   --font-display  -> font-display
+   --animate-rise  -> animate-rise
+   Change --color-accent once and the whole app follows.
+   ========================================================= */
+@theme {
+  --color-bg: #0b0d0a;
+  --color-surface: #12160d;
+  --color-surface-2: #10140b;
+  --color-raised: #1a1f14;
+  --color-soft: #1e2614;
+  --color-line: #232a1a;
+  --color-line-2: #2b3221;
+  --color-line-3: #3f4a2c;
+  --color-ink: #f2f5ea;
+  --color-ink-2: #c9cfbe;
+  --color-muted: #9ba38c;
+  --color-accent: #b0f03a;
+  --color-accent-soft: #d0ff85;
+  --color-warn: #f5a524;
+  --color-danger: #ff6b5b;
+  --color-danger-text: #ff8a7a;
+
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+
+  --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* Animations. The keyframes move things with `transform`, while Tailwind's
+     hover classes (hover:-translate-y-1, scale-105) use the separate
+     `translate` / `scale` properties, so the two never cancel each other. */
+  --animate-rise: rise 0.6s var(--ease-soft) both;
+  --animate-seat-in: seat-in 0.45s var(--ease-soft) both;
+  --animate-pop: pop 0.35s var(--ease-soft) both;
+  --animate-shake: shake 0.45s ease;
+  --animate-throb: throb 1s ease-in-out infinite;
+  --animate-draw: draw 0.6s 0.25s ease-out both;
+  --animate-ticket-in: ticket-in 0.7s 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-open: open 0.3s ease both;
+  --animate-toast-in: toast-in 0.4s var(--ease-soft) both;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes seat-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.85); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pop {
+    0% { transform: scale(0.5); opacity: 0; }
+    70% { transform: scale(1.12); }
+    100% { transform: none; opacity: 1; }
+  }
+  @keyframes shake {
+    0%, 100% { transform: none; }
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+  }
+  @keyframes throb {
+    0%, 100% { transform: none; }
+    50% { transform: scale(1.06); }
+  }
+  @keyframes draw {
+    from { stroke-dashoffset: 40; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes ticket-in {
+    from { opacity: 0; transform: translateY(40px) rotate(-2deg); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes open {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
+}
+
+/* A few page-wide defaults that are not tied to one element. */
+@layer base {
+  /* Tells the browser the page is dark, so its own parts (scrollbars,
+     date and time pickers) are drawn dark too. */
+  html {
+    color-scheme: dark;
+    scrollbar-color: var(--color-line-3) transparent;
+  }
+  body {
+    @apply min-h-screen bg-bg font-sans text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display tracking-[-0.03em];
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-3 outline-accent;
+  }
+  /* People who ask their OS for less motion get (almost) none. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

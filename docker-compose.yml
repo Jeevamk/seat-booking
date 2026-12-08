@@ -1,3 +1,10 @@
+# The whole app with one command:
+#   docker compose up --build
+# then open http://localhost:3000
+#
+# For development you can still run only the database
+# (docker compose up db) and start the API and Vite yourself.
+
 services:
   db:
     image: postgres:17-alpine
@@ -16,6 +23,35 @@ services:
       retries: 30
     volumes:
       - pgdata:/var/lib/postgresql/data
+
+  api:
+    build: ./backend
+    environment:
+      PORT: "8080"
+      # Inside the compose network the database is the "db" service on
+      # its normal port 5432 (5433 is only the port on your machine).
+      DATABASE_URL: postgres://seatbooking:seatbooking@db:5432/seatbooking?sslmode=disable
+      HOLD_DURATION: ${HOLD_DURATION:-5m}
+    depends_on:
+      # Wait until Postgres accepts connections, not just until it starts.
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    # No ports: the API is reached only through the web container.
+
+  web:
+    build: ./frontend
+    ports:
+      - "${WEB_PORT:-3000}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   pgdata:

@@ -1,0 +1,4 @@
+# Keep the build context small and never copy local binaries or secrets.
+bin/
+*.exe
+.env
